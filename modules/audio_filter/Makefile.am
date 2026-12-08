@@ -20,15 +20,33 @@ libdynamics_common_la_SOURCES = audio_filter/dynamics.c \
 	audio_filter/dynamics.h
 libdynamics_common_la_LDFLAGS = -static
 noinst_LTLIBRARIES += libdynamics_common.la
+# Shared DSP primitives: biquads, LR4 crossover, K-weighting, brick-wall limiter
+libdsp_common_la_SOURCES = \
+	audio_filter/dsp/biquad.c audio_filter/dsp/biquad.h \
+	audio_filter/dsp/envelope.c audio_filter/dsp/envelope.h \
+	audio_filter/dsp/crossover.c audio_filter/dsp/crossover.h \
+	audio_filter/dsp/loudness.c audio_filter/dsp/loudness.h \
+	audio_filter/dsp/brickwall.c audio_filter/dsp/brickwall.h \
+	audio_filter/dsp/autolevel.c audio_filter/dsp/autolevel.h \
+	audio_filter/dsp/rider.c audio_filter/dsp/rider.h \
+	audio_filter/dsp/params.c audio_filter/dsp/params.h \
+	audio_filter/dsp/latency.h
+libdsp_common_la_LDFLAGS = -static
+noinst_LTLIBRARIES += libdsp_common.la
 libcompressor_plugin_la_SOURCES = audio_filter/compressor.c \
 	audio_filter/dynamics.h
 libcompressor_plugin_la_LIBADD = libdynamics_common.la $(LIBM)
 libexpander_plugin_la_SOURCES = audio_filter/expander.c \
 	audio_filter/dynamics.h
 libexpander_plugin_la_LIBADD = libdynamics_common.la $(LIBM)
-liblimiter_plugin_la_SOURCES = audio_filter/limiter.c \
-	audio_filter/dynamics.h
-liblimiter_plugin_la_LIBADD = libdynamics_common.la $(LIBM)
+liblimiter_plugin_la_SOURCES = audio_filter/limiter.c
+liblimiter_plugin_la_LIBADD = libdsp_common.la $(LIBM)
+libagc_plugin_la_SOURCES = audio_filter/agc.c
+libagc_plugin_la_LIBADD = libdsp_common.la $(LIBM)
+libmbcomp_plugin_la_SOURCES = audio_filter/mbcomp.c
+libmbcomp_plugin_la_LIBADD = libdsp_common.la $(LIBM)
+libdialog_plugin_la_SOURCES = audio_filter/dialog.c
+libdialog_plugin_la_LIBADD = libdsp_common.la $(LIBM)
 libequalizer_plugin_la_SOURCES = audio_filter/equalizer.c \
 	audio_filter/equalizer_presets.h
 libequalizer_plugin_la_LIBADD = $(LIBM)
@@ -69,6 +87,9 @@ audio_filter_PLUGINS += \
 	libcompressor_plugin.la \
 	libexpander_plugin.la \
 	liblimiter_plugin.la \
+	libagc_plugin.la \
+	libmbcomp_plugin.la \
+	libdialog_plugin.la \
 	libequalizer_plugin.la \
 	libgate_plugin.la \
 	libkaraoke_plugin.la \

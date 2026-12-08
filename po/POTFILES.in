@@ -230,6 +230,9 @@ modules/audio_filter/chorus_flanger.c
 modules/audio_filter/compressor.c
 modules/audio_filter/expander.c
 modules/audio_filter/limiter.c
+modules/audio_filter/agc.c
+modules/audio_filter/mbcomp.c
+modules/audio_filter/dialog.c
 modules/audio_filter/converter/format.c
 modules/audio_filter/converter/tospdif.c
 modules/audio_filter/equalizer.c

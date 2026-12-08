@@ -99,7 +99,7 @@ check_PROGRAMS = \
 	test_modules_tls \
 	test_modules_stream_out_transcode \
 	test_modules_mux_webvtt \
-	test_modules_video_filter_blend \
+	test_modules_video_filter_blend 	test_modules_audio_filter_dsp_chain \
 	test_modules_stream_out_hls_subtitles_segmenter \
 	$(NULL)
 
@@ -494,6 +494,9 @@ test_modules_mux_webvtt_SOURCES = modules/mux/webvtt.c
 test_modules_mux_webvtt_LDADD = $(LIBVLCCORE) $(LIBVLC)
 test_modules_video_filter_blend_SOURCES = modules/video_filter/blend.c
 test_modules_video_filter_blend_LDADD = $(LIBVLCCORE) $(LIBVLC)
+
+test_modules_audio_filter_dsp_chain_SOURCES = modules/audio_filter/dsp_chain.c
+test_modules_audio_filter_dsp_chain_LDADD = $(LIBVLCCORE) $(LIBVLC) 	../modules/libdsp_common.la $(LIBM)
 
 test_modules_stream_out_hls_subtitles_segmenter_SOURCES = \
 	modules/stream_out/hls/subtitles_segmenter.c \

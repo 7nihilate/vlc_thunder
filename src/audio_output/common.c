@@ -513,18 +513,29 @@ bool aout_CheckChannelExtraction( int *pi_selection,
 /* Return the order in which filters should be inserted */
 static int FilterOrder( const char *psz_name )
 {
+    /* Filters enabled from the GUI are inserted in this order whatever the
+     * order they were clicked in: the dialog filter needs the original
+     * surround layout, levelling goes before tone shaping, and the limiter
+     * is the safety stage at the end. Unknown filters sit between the
+     * equalizer and the limiter. */
     static const struct {
-        const char psz_name[10];
+        const char psz_name[16];
         int        i_order;
     } filter[] = {
-        { "equalizer",  0 },
+        { "dialog",     0 },
+        { "agc",        1 },
+        { "equalizer",  2 },
+        { "compressor", 3 },
+        { "expander",   3 },
+        { "mbcomp",     3 },
+        { "limiter",    4 },
     };
     for( unsigned i = 0; i < ARRAY_SIZE(filter); i++ )
     {
         if( !strcmp( filter[i].psz_name, psz_name ) )
             return filter[i].i_order;
     }
-    return INT_MAX;
+    return 3;
 }
 
 int aout_EnableFilter( audio_output_t *p_aout, const char *psz_name, bool b_add )

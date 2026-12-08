@@ -31,6 +31,7 @@
 #include <algorithm>
 
 #include <QLabel>
+#include <QCheckBox>
 #include <QVariant>
 #include <QString>
 #include <QFont>
@@ -964,6 +965,37 @@ void AudioFilterControlWidget::build()
         connectConfigChanged( filter );
     }
 
+    if( !boolControls.isEmpty() )
+    {
+        QHBoxLayout *boolLayout = new QHBoxLayout();
+        foreach( const bool_data_t &data, boolControls )
+        {
+            QCheckBox *box = new QCheckBox( data.descs );
+            box->setFont( smallFont );
+
+            /* Live value from the aout if the filter is running, else the
+             * saved configuration, else the default. */
+            bool value = data.b_value;
+            SharedAOut p_aout = THEMIM->getAout();
+            if( p_aout && var_Type( p_aout.get(), qtu(data.name) ) != 0 )
+                value = var_GetBool( p_aout.get(), qtu(data.name) );
+            else if( config_FindConfig( qtu(data.name) ) )
+                value = config_GetInt( qtu(data.name) ) != 0;
+            box->setChecked( value );
+
+            const QString name = data.name;
+            connect( box, &QCheckBox::toggled, this, [this, name]( bool checked ) {
+                SharedAOut aout = THEMIM->getAout();
+                if( aout )
+                    var_SetBool( aout.get(), qtu(name), checked );
+                emit configChanged( name, QVariant( checked ) );
+            } );
+            boolLayout->addWidget( box );
+        }
+        boolLayout->addStretch();
+        ctrlLayout->addLayout( boolLayout, 3, 0, 1, qMax( i, 1 ) );
+    }
+
     char *psz_af = var_InheritString( p_intf, "audio-filter" );
 
     if( psz_af && filterIsPresent( qfu(psz_af), name ) )
@@ -986,8 +1018,20 @@ void AudioFilterControlWidget::enable( bool b_enable )
 
     QString result = ChangeFiltersString( "audio-filter", qtu(name),
                                           b_enable );
+    if( vlc_player_aout_EnableFilter( p_intf->p_player, qtu(name), b_enable ) == 0 )
+    {
+        /* The core puts the chain in processing order (dialog, agc,
+         * equalizer, ..., limiter): save that order rather than the order
+         * the tabs were clicked in. */
+        SharedAOut aout = THEMIM->getAout();
+        if( aout )
+        {
+            char *psz_chain = var_GetNonEmptyString( aout.get(), "audio-filter" );
+            result = psz_chain ? qfu( psz_chain ) : QString();
+            free( psz_chain );
+        }
+    }
     emit configChanged( qfu("audio-filter"), result );
-    vlc_player_aout_EnableFilter( p_intf->p_player, qtu(name), b_enable );
 }
 
 /**********************************************************************
@@ -1342,25 +1386,105 @@ Expander::Expander( qt_intf_t *p_intf, QWidget *parent )
 }
 
 /**********************************************************************
- * Peak limiter
+ * Brick-wall limiter
  **********************************************************************/
 
 Limiter::Limiter( qt_intf_t *p_intf, QWidget *parent )
     : AudioFilterControlWidget( p_intf, parent, "limiter" )
 {
     i_smallfont = -2;
-    const FilterSliderData::slider_data_t a[7] =
+    const FilterSliderData::slider_data_t a[5] =
     {
-        { "limiter-rms-peak",    qtr("RMS/peak"),         "",       0.0f,   1.0f,   1.00f, 0.001f, 1.0 },
-        { "limiter-attack",      qtr("Attack"),       qtr("ms"),   1.5f, 400.0f,   1.50f, 0.100f, 1.0 },
-        { "limiter-release",     qtr("Release"),      qtr("ms"),   2.0f, 800.0f,  50.00f, 0.100f, 1.0 },
-        { "limiter-threshold",   qtr("Threshold"),    qtr("dB"), -60.0f,   0.0f,  -3.00f, 0.010f, 1.0 },
-        { "limiter-ratio",       qtr("Ratio"),            ":1",     1.0f,  20.0f,  20.00f, 0.010f, 1.0 },
-        { "limiter-knee",        qtr("Knee\nradius"), qtr("dB"),   1.0f,  10.0f,   1.00f, 0.010f, 1.0 },
-        { "limiter-makeup-gain", qtr("Makeup\ngain"), qtr("dB"),   0.0f,  24.0f,   0.00f, 0.010f, 1.0 },
+        { "limiter-input-gain", qtr("Input\ngain"), qtr("dB"),   0.0f,   24.0f,  0.00f, 0.10f, 1.0 },
+        { "limiter-ceiling",    qtr("Ceiling"),     qtr("dB"), -12.0f,    0.0f, -0.30f, 0.01f, 1.0 },
+        { "limiter-lookahead",  qtr("Lookahead"),   qtr("ms"),   1.0f,   20.0f,  5.00f, 0.10f, 1.0 },
+        { "limiter-release",    qtr("Release"),     qtr("ms"),   5.0f, 1000.0f, 80.00f, 1.00f, 1.0 },
+        { "limiter-hold",       qtr("Hold"),        qtr("ms"),   0.0f,   50.0f, 20.00f, 0.10f, 1.0 },
     };
-    for( int i=0; i<7 ;i++ ) controls.append( a[i] );
+    for( int i=0; i<5 ;i++ ) controls.append( a[i] );
+    boolControls.append( { "limiter-truepeak", qtr("True peak"), true } );
     build();
+}
+
+/**********************************************************************
+ * Automatic gain control
+ **********************************************************************/
+
+AutoGain::AutoGain( qt_intf_t *p_intf, QWidget *parent )
+    : AudioFilterControlWidget( p_intf, parent, "agc" )
+{
+    i_smallfont = -2;
+    const FilterSliderData::slider_data_t a[5] =
+    {
+        { "agc-target",    qtr("Target"),       qtr("LUFS"), -40.0f,  0.0f, -18.00f, 0.10f, 1.0 },
+        { "agc-max-boost", qtr("Max\nboost"),   qtr("dB"),     0.0f, 30.0f,  15.00f, 0.10f, 1.0 },
+        { "agc-max-cut",   qtr("Max\ncut"),     qtr("dB"),     0.0f, 40.0f,  20.00f, 0.10f, 1.0 },
+        { "agc-speed",     qtr("Speed"),        "x",          0.25f,  4.0f,   1.00f, 0.01f, 1.0 },
+        { "agc-gate",      qtr("Pause\ngate"),  qtr("LU"),   -60.0f,  0.0f, -20.00f, 0.10f, 1.0 },
+    };
+    for( int i=0; i<5 ;i++ ) controls.append( a[i] );
+    build();
+}
+
+/**********************************************************************
+ * Multiband compressor
+ **********************************************************************/
+
+MultibandCompressor::MultibandCompressor( qt_intf_t *p_intf, QWidget *parent )
+    : AudioFilterControlWidget( p_intf, parent, "mbcomp" )
+{
+    i_smallfont = -3;
+    const FilterSliderData::slider_data_t a[12] =
+    {
+        { "mbcomp-xover-low",      qtr("Low\nxover"),  qtr("Hz"),    40.0f,  1000.0f,  150.00f, 1.00f, 1.0 },
+        { "mbcomp-xover-high",     qtr("High\nxover"), qtr("Hz"),   500.0f, 16000.0f, 2500.00f, 1.00f, 1.0 },
+        { "mbcomp-ratio",          qtr("Ratio"),           ":1",      1.0f,    20.0f,    2.00f, 0.10f, 1.0 },
+        { "mbcomp-max-gain",       qtr("Max\ngain"),   qtr("dB"),     0.0f,    24.0f,   12.00f, 0.10f, 1.0 },
+        { "mbcomp-attack",         qtr("Attack"),      "x",          0.25f,     4.0f,    1.00f, 0.01f, 1.0 },
+        { "mbcomp-release",        qtr("Release"),     "x",          0.25f,     4.0f,    1.00f, 0.01f, 1.0 },
+        { "mbcomp-low-threshold",  qtr("Low\nthresh"), qtr("dB"),   -60.0f,     0.0f,  -15.50f, 0.10f, 1.0 },
+        { "mbcomp-mid-threshold",  qtr("Mid\nthresh"), qtr("dB"),   -60.0f,     0.0f,  -20.50f, 0.10f, 1.0 },
+        { "mbcomp-high-threshold", qtr("High\nthresh"),qtr("dB"),   -60.0f,     0.0f,  -23.00f, 0.10f, 1.0 },
+        { "mbcomp-low-gain",       qtr("Low\ngain"),   qtr("dB"),   -12.0f,    12.0f,    0.00f, 0.10f, 1.0 },
+        { "mbcomp-mid-gain",       qtr("Mid\ngain"),   qtr("dB"),   -12.0f,    12.0f,    0.00f, 0.10f, 1.0 },
+        { "mbcomp-high-gain",      qtr("High\ngain"),  qtr("dB"),   -12.0f,    12.0f,    0.00f, 0.10f, 1.0 },
+    };
+    for( int i=0; i<12 ;i++ ) controls.append( a[i] );
+    build();
+}
+
+/**********************************************************************
+ * Dialog clarity (surround center channel)
+ **********************************************************************/
+
+DialogClarity::DialogClarity( qt_intf_t *p_intf, QWidget *parent )
+    : AudioFilterControlWidget( p_intf, parent, "dialog" )
+{
+    i_smallfont = -2;
+    const FilterSliderData::slider_data_t a[6] =
+    {
+        { "dialog-boost",    qtr("Boost"),        qtr("dB"),   0.0f,   18.0f,   6.00f, 0.10f, 1.0 },
+        { "dialog-ceiling",  qtr("Ceiling"),      qtr("dB"), -12.0f,    0.0f,  -1.00f, 0.01f, 1.0 },
+        { "dialog-highpass", qtr("High-pass"),    qtr("Hz"),   0.0f,  200.0f, 100.00f, 1.00f, 1.0 },
+        { "dialog-presence", qtr("Presence"),     qtr("dB"),   0.0f,    6.0f,   3.00f, 0.10f, 1.0 },
+        { "dialog-duck",     qtr("Duck\nothers"), qtr("dB"),   0.0f,   12.0f,   0.00f, 0.10f, 1.0 },
+        { "dialog-release",  qtr("Release"),      qtr("ms"),   5.0f, 1000.0f, 120.00f, 1.00f, 1.0 },
+    };
+    for( int i=0; i<6 ;i++ ) controls.append( a[i] );
+    boolControls.append( { "dialog-truepeak", qtr("True peak"), false } );
+    build();
+
+    const QString note = qtr( "Surround sources only: the filter is skipped "
+                              "on mono and stereo audio." );
+    slidersBox->setToolTip( note );
+    QLabel *noteLabel = new QLabel( note );
+    noteLabel->setWordWrap( true );
+    QFont noteFont = noteLabel->font();
+    noteFont.setItalic( true );
+    noteLabel->setFont( noteFont );
+    QGridLayout *grid = qobject_cast<QGridLayout *>( slidersBox->layout() );
+    if( grid )
+        grid->addWidget( noteLabel, 4, 0, 1, qMax( int(controls.size()), 1 ) );
 }
 
 /**********************************************************************

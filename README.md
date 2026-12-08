@@ -1,5 +1,46 @@
 # VLC media player
 
+[![Build](https://github.com/7nihilate/vlc_thunder/actions/workflows/build.yml/badge.svg)](https://github.com/7nihilate/vlc_thunder/actions/workflows/build.yml)
+
+## Audio DSP in this fork (vlc_thunder)
+
+This fork adds a loudness and dynamics processing chain to VLC's audio output,
+ported to C from the [ThunderFox](https://github.com/7nihilate/ThunderFox)
+audio enhancer and released under the LGPL 2.1 (or later). The shared DSP
+primitives live in `modules/audio_filter/dsp/` (RBJ biquads, Linkwitz-Riley
+crossover, BS.1770 K-weighting, a lookahead true-peak brick-wall limiter) and
+are used by four audio filter modules:
+
+| Module | What it does | Main settings |
+|---|---|---|
+| `dialog` | **Dialog clarity.** On surround sources (5.1, 7.1, any layout with a centre channel) it boosts, EQs and brick-wall-limits the centre channel *before* the stereo downmix, so speech stays dense and intelligible on stereo speakers or headphones. Skipped on mono and stereo sources. | `dialog-boost` (dB), `dialog-ceiling`, `dialog-highpass` (Hz, 0 = off), `dialog-presence` (3 kHz peak, dB), `dialog-duck` (attenuate the other channels, dB), `dialog-release`, `dialog-lookahead`, `dialog-truepeak` |
+| `agc` | **Auto gain.** BS.1770 loudness-based automatic gain control that levels the programme to a target LUFS. Falls quickly, rises slowly (3 dB/s cap), and a pause gate keeps it from turning up silence or background noise. | `agc-target` (LUFS), `agc-max-boost`, `agc-max-cut`, `agc-speed` (rate multiplier), `agc-gate` (LU below programme) |
+| `mbcomp` | **Multiband compressor.** Three-band LR4 split with a feedback gain rider per band: downward compression above the band threshold plus optional upward lift up to `mbcomp-max-gain`. | `mbcomp-xover-low` / `mbcomp-xover-high` (Hz), `mbcomp-ratio`, `mbcomp-max-gain`, `mbcomp-attack` / `mbcomp-release` (multipliers), `mbcomp-{low,mid,high}-threshold`, `mbcomp-{low,mid,high}-gain` |
+| `limiter` | **Brick-wall limiter.** Replaces the previous `limiter` module. Lookahead peak limiter with hold, two-stage release and 4x oversampled true-peak detection; `limiter-input-gain` turns it into a maximizer. Its lookahead delay is trimmed from the output so audio/video sync is unchanged. | `limiter-ceiling` (dB), `limiter-lookahead` (ms), `limiter-release`, `limiter-hold`, `limiter-input-gain`, `limiter-truepeak` |
+
+In the Qt interface the filters are under **Tools > Effects and Filters >
+Audio Effects**, tabs *Limiter*, *Auto Gain*, *Multiband* and *Dialog*.
+Filters enabled there are inserted in processing order (dialog, agc,
+equalizer, compressors, limiter last) whatever order the tabs are ticked in.
+From the command line:
+
+```sh
+# Speech clarity for a 5.1 film folded down to stereo, with a safety limiter
+vlc --audio-filter=dialog:limiter movie.mkv
+
+# Full levelling chain
+vlc --audio-filter=agc:mbcomp:limiter --agc-target=-16 --limiter-ceiling=-1 file.mkv
+```
+
+Every setting is a regular VLC option (`vlc --help --advanced | grep -E
+'dialog-|agc-|mbcomp-|limiter-'`) and can be changed live while playing.
+The modules are built by both the autotools and meson build systems;
+`test/modules/audio_filter/dsp_chain.c` checks the chain end to end
+(pre-downmix centre boost, ceiling, flat multiband sum, AGC convergence,
+limiter ceiling and latency trimming). The GitHub Actions workflow in
+`.github/workflows/build.yml` builds Linux (meson with tests, and autotools)
+and a Windows x86_64 installer on every push.
+
 **VLC** is a libre and open source **media player** and **multimedia engine**,
 focused on **playing everything**, and **running everywhere**.
 

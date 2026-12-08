@@ -79,6 +79,18 @@ ExtendedDialog::ExtendedDialog( qt_intf_t *_p_intf )
     connect( limit, &AudioFilterControlWidget::configChanged, this, &ExtendedDialog::putAudioConfig );
     audioTab->addTab( limit, qtr( "Limiter" ) );
 
+    AutoGain *autogain = new AutoGain( p_intf, audioTab );
+    connect( autogain, &AudioFilterControlWidget::configChanged, this, &ExtendedDialog::putAudioConfig );
+    audioTab->addTab( autogain, qtr( "Auto Gain" ) );
+
+    MultibandCompressor *multiband = new MultibandCompressor( p_intf, audioTab );
+    connect( multiband, &AudioFilterControlWidget::configChanged, this, &ExtendedDialog::putAudioConfig );
+    audioTab->addTab( multiband, qtr( "Multiband" ) );
+
+    DialogClarity *dialogclarity = new DialogClarity( p_intf, audioTab );
+    connect( dialogclarity, &AudioFilterControlWidget::configChanged, this, &ExtendedDialog::putAudioConfig );
+    audioTab->addTab( dialogclarity, qtr( "Dialog" ) );
+
     Spatializer *spatial = new Spatializer( p_intf, audioTab );
     connect( spatial, &AudioFilterControlWidget::configChanged, this, &ExtendedDialog::putAudioConfig );
     audioTab->addTab( spatial, qtr( "Spatializer" ) );
