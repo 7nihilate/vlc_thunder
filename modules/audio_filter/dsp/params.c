@@ -24,6 +24,7 @@
 # include "config.h"
 #endif
 
+#include <assert.h>
 #include <string.h>
 #include <vlc_common.h>
 #include <vlc_variables.h>

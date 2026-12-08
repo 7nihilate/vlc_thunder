@@ -128,6 +128,10 @@ jobs:
       HOST_ARCH: x86_64
       TRIPLET: x86_64-w64-mingw32
       VLCARCH: win64
+      # GitHub sets HOME=/github/home, owned by the runner user; Wine (used by
+      # the build for Windows-only tools such as fxc) refuses a prefix in a
+      # home directory the current user (root, see options) does not own.
+      HOME: /root
     steps:
       - uses: actions/checkout@v4
         with:
