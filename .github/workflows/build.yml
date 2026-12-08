@@ -25,6 +25,10 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: registry.videolan.org/vlc-debian-unstable:20260611225331
+      # The VideoLAN images default to an unprivileged user that cannot
+      # write to the runner-owned /__w mounts (actions/checkout fails with
+      # EACCES on _runner_file_commands).
+      options: --user root
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,7 +46,7 @@ jobs:
       - name: Configure
         run: |
           export PATH="$PWD/extras/tools/build/bin:$PATH"
-          meson setup -Dextra_checks=true build-meson --errorlogs \
+          meson setup -Dextra_checks=true -Drun_as_root=true build-meson --errorlogs \
             || { cat build-meson/meson-logs/meson-log.txt; exit 1; }
 
       - name: Build
@@ -76,6 +80,10 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: registry.videolan.org/vlc-debian-unstable:20260611225331
+      # The VideoLAN images default to an unprivileged user that cannot
+      # write to the runner-owned /__w mounts (actions/checkout fails with
+      # EACCES on _runner_file_commands).
+      options: --user root
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,7 +95,7 @@ jobs:
       - name: Bootstrap and configure
         run: |
           ./bootstrap
-          ./configure --enable-fast-install --enable-extra-checks
+          ./configure --enable-fast-install --enable-extra-checks --enable-run-as-root
 
       - name: Build
         run: make -j"$(nproc)"
@@ -112,6 +120,10 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: registry.videolan.org/vlc-debian-win64-posix:20261109074440
+      # The VideoLAN images default to an unprivileged user that cannot
+      # write to the runner-owned /__w mounts (actions/checkout fails with
+      # EACCES on _runner_file_commands).
+      options: --user root
     env:
       HOST_ARCH: x86_64
       TRIPLET: x86_64-w64-mingw32
