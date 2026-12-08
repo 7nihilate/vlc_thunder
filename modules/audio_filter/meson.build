@@ -29,6 +29,16 @@ libdynamics = static_library('dynamics',
     install: false,
 )
 
+# Shared DSP primitives: biquads, LR4 crossover, K-weighting, brick-wall limiter
+libdsp = static_library('dsp',
+    files('dsp/biquad.c', 'dsp/envelope.c', 'dsp/crossover.c',
+          'dsp/loudness.c', 'dsp/brickwall.c', 'dsp/autolevel.c',
+          'dsp/rider.c', 'dsp/params.c'),
+    dependencies: [m_lib],
+    include_directories: [vlc_include_dirs],
+    install: false,
+)
+
 # Compressor module
 vlc_modules += {
     'name' : 'compressor',
@@ -52,7 +62,34 @@ vlc_modules += {
     'name' : 'limiter',
     'sources' : files('limiter.c'),
     'dependencies' : [m_lib],
-    'link_with' : [libdynamics],
+    'link_with' : [libdsp],
+    'plugin_dir' : 'audio_filter',
+}
+
+# Loudness-based automatic gain control
+vlc_modules += {
+    'name' : 'agc',
+    'sources' : files('agc.c'),
+    'dependencies' : [m_lib],
+    'link_with' : [libdsp],
+    'plugin_dir' : 'audio_filter',
+}
+
+# Three-band multiband compressor
+vlc_modules += {
+    'name' : 'mbcomp',
+    'sources' : files('mbcomp.c'),
+    'dependencies' : [m_lib],
+    'link_with' : [libdsp],
+    'plugin_dir' : 'audio_filter',
+}
+
+# Center-channel speech clarity
+vlc_modules += {
+    'name' : 'dialog',
+    'sources' : files('dialog.c'),
+    'dependencies' : [m_lib],
+    'link_with' : [libdsp],
     'plugin_dir' : 'audio_filter',
 }
 

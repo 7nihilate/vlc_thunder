@@ -1,0 +1,178 @@
+# Continuous build for the vlc_thunder fork: Linux (meson with tests, and
+# autotools) plus a Windows x86_64 cross build with an installer, using the
+# same Docker images as VideoLAN's own GitLab CI (extras/ci/gitlab-ci.yml).
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VLC_TEST_TIMEOUT: 60
+  # Keep in step with extras/ci/gitlab-ci.yml
+  VLC_DEBIAN_IMAGE: registry.videolan.org/vlc-debian-unstable:20260611225331
+  VLC_WIN64_IMAGE: registry.videolan.org/vlc-debian-win64-posix:20261109074440
+
+jobs:
+  linux-meson:
+    name: Linux x86_64 (meson + tests)
+    runs-on: ubuntu-latest
+    container:
+      image: registry.videolan.org/vlc-debian-unstable:20260611225331
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Build tools
+        run: |
+          cd extras/tools
+          ./bootstrap
+          make -j"$(nproc)" --output-sync=recurse
+
+      - name: Configure
+        run: |
+          export PATH="$PWD/extras/tools/build/bin:$PATH"
+          meson setup -Dextra_checks=true build-meson --errorlogs \
+            || { cat build-meson/meson-logs/meson-log.txt; exit 1; }
+
+      - name: Build
+        run: |
+          export PATH="$PWD/extras/tools/build/bin:$PATH"
+          ninja -C build-meson
+
+      - name: Audio DSP chain test
+        run: |
+          export PATH="$PWD/extras/tools/build/bin:$PATH"
+          meson test -C build-meson test_modules_audio_filter_dsp_chain \
+            --print-errorlogs --max-lines 1000 \
+            --timeout-multiplier $((VLC_TEST_TIMEOUT / 30 + 1))
+
+      - name: All tests
+        run: |
+          export PATH="$PWD/extras/tools/build/bin:$PATH"
+          meson test -C build-meson --print-errorlogs --max-lines 1000 \
+            --timeout-multiplier $((VLC_TEST_TIMEOUT / 30 + 1))
+
+      - name: Upload test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-meson-logs
+          path: build-meson/meson-logs/
+          if-no-files-found: ignore
+
+  linux-autotools:
+    name: Linux x86_64 (autotools)
+    runs-on: ubuntu-latest
+    container:
+      image: registry.videolan.org/vlc-debian-unstable:20260611225331
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Bootstrap and configure
+        run: |
+          ./bootstrap
+          ./configure --enable-fast-install --enable-extra-checks
+
+      - name: Build
+        run: make -j"$(nproc)"
+
+      - name: Tests
+        run: |
+          ulimit -c unlimited
+          make -j"$(nproc)" check || { ./test/dump_stacktraces.sh; exit 1; }
+
+      - name: Upload test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-autotools-logs
+          path: |
+            test/*.log
+            test/**/*.log
+          if-no-files-found: ignore
+
+  win64:
+    name: Windows x86_64 (mingw cross build)
+    runs-on: ubuntu-latest
+    container:
+      image: registry.videolan.org/vlc-debian-win64-posix:20261109074440
+    env:
+      HOST_ARCH: x86_64
+      TRIPLET: x86_64-w64-mingw32
+      VLCARCH: win64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # VideoLAN publishes prebuilt contribs for every upstream commit that
+      # touched contrib/. As long as this fork does not change contribs, the
+      # matching tarball exists and saves a multi-hour third-party build.
+      - name: Look for prebuilt contribs
+        id: contribs
+        run: |
+          sha="$(extras/ci/get-contrib-sha.sh win64)"
+          url="https://artifacts.videolan.org/vlc/win64/vlc-contrib-${TRIPLET}-${sha}.tar.zst"
+          if extras/ci/check-url.sh "$url"; then
+            echo "Using prebuilt contribs: $url"
+            echo "VLC_PREBUILT_CONTRIBS_URL=$url" >> "$GITHUB_ENV"
+            echo "flags=-p" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No prebuilt contribs for $sha, building them from source (slow)"
+            echo "flags=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build VLC and the installer
+        run: |
+          extras/package/win32/build.sh -a "$HOST_ARCH" -r -i n -x \
+            ${{ steps.contribs.outputs.flags }}
+
+      - name: Collect packages
+        run: |
+          mkdir -p packages
+          short="$(git rev-parse --short HEAD)"
+          for f in "$VLCARCH"/vlc-*.exe "$VLCARCH"/vlc-*.7z "$VLCARCH"/vlc-*.zip "$VLCARCH"/vlc-*.msi; do
+            [ -f "$f" ] || continue
+            base="$(basename "$f")"
+            cp "$f" "packages/${base%.*}-${short}.${base##*.}"
+          done
+          ls -l packages
+          (cd packages && sha512sum * | tee SHA512SUM)
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: vlc-thunder-win64
+          path: packages/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload config log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: win64-logs
+          path: |
+            win64/config.log
+            win64/meson-logs/
+            contrib/contrib-win64/*.log
+          if-no-files-found: ignore

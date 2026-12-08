@@ -277,3 +277,14 @@ vlc_tests += {
     'link_with' : [libvlc, libvlccore],
     'module_depends' : ['blend']
 }
+
+vlc_tests += {
+    'name' : 'test_modules_audio_filter_dsp_chain',
+    'sources' : files('audio_filter/dsp_chain.c'),
+    'suite' : ['modules', 'test_modules'],
+    'link_with' : [libvlc, libvlccore, libdsp],
+    'dependencies' : [m_lib],
+    'module_depends' : ['dialog', 'limiter', 'agc', 'mbcomp',
+                        'simple_channel_mixer', 'trivial_channel_mixer',
+                        'audio_format']
+}

@@ -138,10 +138,18 @@ class AudioFilterControlWidget : public QWidget
 public:
     AudioFilterControlWidget( qt_intf_t *, QWidget *, const char *name );
 
+    typedef struct
+    {
+        QString name;
+        QString descs;
+        bool b_value;     // default
+    } bool_data_t;
+
 protected:
     virtual void build();
     void connectConfigChanged( FilterSliderData *slider );
     QVector<FilterSliderData::slider_data_t> controls;
+    QVector<bool_data_t> boolControls;
     QVector<FilterSliderData *> sliderDatas;
     QGroupBox *slidersBox;
     qt_intf_t *p_intf;
@@ -217,6 +225,30 @@ class Limiter: public AudioFilterControlWidget
 
 public:
     Limiter( qt_intf_t *, QWidget * );
+};
+
+class AutoGain: public AudioFilterControlWidget
+{
+    Q_OBJECT
+
+public:
+    AutoGain( qt_intf_t *, QWidget * );
+};
+
+class MultibandCompressor: public AudioFilterControlWidget
+{
+    Q_OBJECT
+
+public:
+    MultibandCompressor( qt_intf_t *, QWidget * );
+};
+
+class DialogClarity: public AudioFilterControlWidget
+{
+    Q_OBJECT
+
+public:
+    DialogClarity( qt_intf_t *, QWidget * );
 };
 
 class Spatializer: public AudioFilterControlWidget
