@@ -6,6 +6,9 @@ name: Build
 on:
   push:
     branches: [master]
+    # A tag such as thunder-1.0 publishes a versioned release (see the
+    # release job at the end).
+    tags: ['thunder-*']
   pull_request:
   workflow_dispatch:
 
@@ -194,3 +197,57 @@ jobs:
             win64/meson-logs/
             contrib/contrib-win64/*.log
           if-no-files-found: ignore
+
+  # Publishes the Windows packages on the GitHub Releases page:
+  #  - a push to master replaces the rolling "nightly" pre-release;
+  #  - a pushed tag thunder-* creates a versioned release with that name.
+  # Only runs when the Windows build and the Linux tests both passed.
+  release:
+    name: Publish release
+    if: github.event_name == 'push'
+    needs: [win64, linux-meson]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vlc-thunder-win64
+          path: packages
+
+      - name: Publish versioned release
+        if: github.ref_type == 'tag'
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" packages/* --clobber
+          else
+            gh release create "$tag" packages/* \
+              --title "VLC Thunder ${tag#thunder-}" \
+              --generate-notes
+          fi
+
+      - name: Publish nightly pre-release
+        if: github.ref_type == 'branch'
+        run: |
+          short="${GITHUB_SHA::7}"
+          cat > notes.md <<NOTES
+          Automatic build of the \`${GITHUB_REF_NAME}\` branch at commit ${GITHUB_SHA}.
+
+          Windows x86_64: run the \`.exe\` installer, or unpack the \`.zip\` / \`.7z\`
+          for a portable copy. The binaries are not code-signed, so Windows
+          SmartScreen may ask for confirmation. Check downloads against
+          \`SHA512SUM\`.
+
+          This pre-release is replaced by every successful build. Versioned
+          releases are listed separately.
+          NOTES
+          gh release delete nightly --cleanup-tag --yes 2>/dev/null || true
+          gh release create nightly packages/* \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Nightly build ($short)" \
+            --notes-file notes.md

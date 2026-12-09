@@ -2,6 +2,11 @@
 
 [![Build](https://github.com/7nihilate/vlc_thunder/actions/workflows/build.yml/badge.svg)](https://github.com/7nihilate/vlc_thunder/actions/workflows/build.yml)
 
+**Download:** Windows x86_64 installers and portable archives are on the
+[Releases page](https://github.com/7nihilate/vlc_thunder/releases). The
+*nightly* pre-release is rebuilt from every commit on `master`; versioned
+releases are listed above it. The binaries are not code-signed.
+
 ## Audio DSP in this fork (vlc_thunder)
 
 This fork adds a loudness and dynamics processing chain to VLC's audio output,
