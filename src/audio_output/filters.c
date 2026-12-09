@@ -312,6 +312,24 @@ static block_t *aout_FiltersPipelinePlay(const struct aout_filter *tab,
 
 
 /**
+ * Gathers a chain of audio blocks into one.
+ *
+ * block_ChainGather() does not carry the sample count over, which matters as
+ * soon as more than one filter of a pipeline has something to drain.
+ */
+static block_t *aout_BlockChainGather(block_t *chain)
+{
+    unsigned samples = 0;
+    for (const block_t *b = chain; b != NULL; b = b->p_next)
+        samples += b->i_nb_samples;
+
+    block_t *block = block_ChainGather(chain);
+    if (block != NULL)
+        block->i_nb_samples = samples;
+    return block;
+}
+
+/**
  * Drain the chain of filters.
  */
 static block_t *aout_FiltersPipelineDrain(const struct aout_filter *tab,
@@ -337,7 +355,7 @@ static block_t *aout_FiltersPipelineDrain(const struct aout_filter *tab,
     }
 
     if (chain)
-        return block_ChainGather(chain);
+        return aout_BlockChainGather(chain);
     else
         return NULL;
 }
@@ -850,7 +868,7 @@ block_t *aout_FiltersDrain (aout_filters_t *filters)
 
         filters->resampler.f->fmt_in.audio.i_rate -= filters->resampling;
 
-        return chain ? block_ChainGather (chain) : NULL;
+        return chain ? aout_BlockChainGather (chain) : NULL;
     }
     else
         return block;
