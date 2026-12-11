@@ -217,7 +217,7 @@ vlc_module_begin()
     set_description( N_("Loudness-based automatic gain control") )
     set_capability( "audio filter", 0 )
     set_subcategory( SUBCAT_AUDIO_AFILTER )
-    add_float_with_range( "agc-target", -18.0, -40.0, 0.0,
+    add_float_with_range( "agc-target", -5.0, -40.0, 0.0,
                           TARGET_TEXT, TARGET_LONGTEXT )
     add_float_with_range( "agc-max-boost", 15.0, 0.0, 30.0,
                           MAX_BOOST_TEXT, MAX_BOOST_LONGTEXT )

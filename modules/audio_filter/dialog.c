@@ -309,7 +309,7 @@ static int Open(vlc_object_t *obj)
     "channel.")
 
 vlc_module_begin()
-    set_shortname( N_("Dialog") )
+    set_shortname( N_("Dialogue") )
     set_description( N_("Speech clarity for surround center channel") )
     set_capability( "audio filter", 0 )
     set_subcategory( SUBCAT_AUDIO_AFILTER )

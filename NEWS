@@ -215,7 +215,7 @@ Audio filter:
    A/V sync is kept
  * Add a loudness (BS.1770) based automatic gain control filter (agc)
  * Add a 3-band Linkwitz-Riley multiband compressor filter (mbcomp)
- * Add a dialog clarity filter (dialog) that maximises the centre channel of
+ * Add a dialogue clarity filter (dialog) that maximises the centre channel of
    surround sources before the stereo downmix; skipped on mono/stereo
  * Order the audio filters enabled from the UI (dialog, agc, equalizer,
    compressors, limiter last)

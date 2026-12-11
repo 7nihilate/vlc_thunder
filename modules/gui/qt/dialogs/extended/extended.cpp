@@ -89,7 +89,7 @@ ExtendedDialog::ExtendedDialog( qt_intf_t *_p_intf )
 
     DialogClarity *dialogclarity = new DialogClarity( p_intf, audioTab );
     connect( dialogclarity, &AudioFilterControlWidget::configChanged, this, &ExtendedDialog::putAudioConfig );
-    audioTab->addTab( dialogclarity, qtr( "Dialog" ) );
+    audioTab->addTab( dialogclarity, qtr( "Dialogue" ) );
 
     Spatializer *spatial = new Spatializer( p_intf, audioTab );
     connect( spatial, &AudioFilterControlWidget::configChanged, this, &ExtendedDialog::putAudioConfig );

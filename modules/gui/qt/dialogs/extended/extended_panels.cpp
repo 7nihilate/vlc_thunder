@@ -1416,7 +1416,7 @@ AutoGain::AutoGain( qt_intf_t *p_intf, QWidget *parent )
     i_smallfont = -2;
     const FilterSliderData::slider_data_t a[5] =
     {
-        { "agc-target",    qtr("Target"),       qtr("LUFS"), -40.0f,  0.0f, -18.00f, 0.10f, 1.0 },
+        { "agc-target",    qtr("Target"),       qtr("LUFS"), -40.0f,  0.0f,  -5.00f, 0.10f, 1.0 },
         { "agc-max-boost", qtr("Max\nboost"),   qtr("dB"),     0.0f, 30.0f,  15.00f, 0.10f, 1.0 },
         { "agc-max-cut",   qtr("Max\ncut"),     qtr("dB"),     0.0f, 40.0f,  20.00f, 0.10f, 1.0 },
         { "agc-speed",     qtr("Speed"),        "x",          0.25f,  4.0f,   1.00f, 0.01f, 1.0 },
@@ -1454,7 +1454,7 @@ MultibandCompressor::MultibandCompressor( qt_intf_t *p_intf, QWidget *parent )
 }
 
 /**********************************************************************
- * Dialog clarity (surround center channel)
+ * Dialogue clarity (surround center channel)
  **********************************************************************/
 
 DialogClarity::DialogClarity( qt_intf_t *p_intf, QWidget *parent )
